@@ -1,5 +1,5 @@
 # Two-Tower Ad Retrieval
-
+Prototype Learning Practice
 A complete, evaluated two-tower retrieval system for ad recommendation: a **user tower**
 (id, demographics, context, click history) and an **ad tower** (id hierarchy, content,
 performance signals) trained on click logs with in-batch sampled softmax and logQ
