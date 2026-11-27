@@ -56,6 +56,9 @@ class TrainConfig:
     # looks exactly like a cold-start ad would at serving time.
     ad_id_dropout_mode: str = "id"
     batch_size: int = 1024
+    # Build each batch from a single day so point-in-time features cannot leak the event
+    # day into in-batch negatives (ADR-0005). False reproduces the shortcut.
+    batch_by_day: bool = True
     epochs: int = 10
     lr: float = 1e-3
     weight_decay: float = 1e-6

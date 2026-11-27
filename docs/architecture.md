@@ -1,6 +1,7 @@
 # System Design: Two-Tower Ad Retrieval
 
-> Status: living document. Decisions with real trade-offs are captured as ADRs in `docs/adr/`.
+> Status: living document. Decisions with real trade-offs are captured as ADRs in `docs/adr/`
+> (0001 objective, 0002 id encoding, 0003 ANN index, 0004 evaluation, 0005 day-stratified batches).
 > Experimental evidence behind the design is in `docs/experiments.md`.
 
 ## 1. Problem statement
@@ -193,7 +194,8 @@ users.parquet  ads.parquet  clicks.parquet (user_id, ad_id, ts, device, region, 
 
 - *Index stale after ad launch* → ad tower refresh is decoupled from retraining; cold ads get content-only embeddings immediately.
 - *Popularity collapse* (model recommends the same 100 ads to everyone) → logQ correction, coverage metric gates the deploy.
-- *Train/serve skew in history features* → one code path (`features.build_history`) used for both; test asserts parity.
+- *Train/serve skew in history features* → one code path (`features.add_history_columns`) used for both; test asserts parity.
+- *Event-day shortcut through point-in-time features* (the positive is the only in-batch candidate whose snapshot matches the user's) → day-stratified batches (ADR-0005); the mixed-day ablation documents the collapse.
 - *Embedding version mismatch* (user tower v2, index v1) → index artifact carries the model hash; retriever refuses to load mismatched pairs.
 
 ## 6. Trade-offs made explicit

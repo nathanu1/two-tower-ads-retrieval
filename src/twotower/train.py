@@ -178,7 +178,9 @@ def train(cfg: ExperimentConfig, prepared: Prepared | None = None, verbose: bool
         model.train()
         t0 = time.time()
         tot_loss, n_batches, diag_acc = 0.0, 0, 0.0
-        for b in iterate_batches(p.train, tcfg.batch_size, shuffle=True, generator=gen):
+        for b in iterate_batches(
+            p.train, tcfg.batch_size, shuffle=True, generator=gen, by_day=tcfg.batch_by_day
+        ):
             ad_feats, ad_num = _ad_feats_with_id_dropout(
                 b.ad, b.ad_num, tcfg.ad_id_dropout, gen, cold_num, b.ad_idx
             )

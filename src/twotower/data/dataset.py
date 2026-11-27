@@ -64,12 +64,43 @@ def tensorize_catalog(encoded: dict) -> tuple[dict[str, torch.Tensor], torch.Ten
 
 
 def iterate_batches(
-    ev: EventTensors, batch_size: int, shuffle: bool, generator: torch.Generator | None = None
+    ev: EventTensors,
+    batch_size: int,
+    shuffle: bool,
+    generator: torch.Generator | None = None,
+    by_day: bool = False,
 ):
+    """Yield mini-batches.
+
+    ``by_day=True`` builds every batch from events of a **single day** (ADR-0005). Point-in-
+    time features (click counts, cumulative impressions) encode the event day on both
+    towers, so in a mixed-day batch the positive is the only candidate whose snapshot
+    matches the user's — a shortcut that in-batch negatives let the model exploit and that
+    does not exist at serving time, where all ads share one snapshot.
+    """
     n = len(ev)
-    order = torch.randperm(n, generator=generator) if shuffle else torch.arange(n)
-    for start in range(0, n, batch_size):
-        idx = order[start : start + batch_size]
-        if shuffle and len(idx) < batch_size // 2:
-            break  # drop a tiny trailing batch; in-batch negatives need a full batch
-        yield ev.select(idx)
+    min_batch = batch_size // 2  # in-batch negatives need a reasonably full batch
+    if not by_day:
+        order = torch.randperm(n, generator=generator) if shuffle else torch.arange(n)
+        for start in range(0, n, batch_size):
+            idx = order[start : start + batch_size]
+            if shuffle and len(idx) < min_batch:
+                break
+            yield ev.select(idx)
+        return
+
+    batches: list[torch.Tensor] = []
+    for d in torch.unique(ev.day):
+        idx = torch.nonzero(ev.day == d, as_tuple=False).squeeze(1)
+        if shuffle:
+            idx = idx[torch.randperm(len(idx), generator=generator)]
+        for start in range(0, len(idx), batch_size):
+            chunk = idx[start : start + batch_size]
+            if shuffle and len(chunk) < min_batch:
+                continue
+            batches.append(chunk)
+    order = (
+        torch.randperm(len(batches), generator=generator) if shuffle else torch.arange(len(batches))
+    )
+    for i in order.tolist():
+        yield ev.select(batches[i])

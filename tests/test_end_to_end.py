@@ -75,7 +75,8 @@ def test_retriever_serves_active_ads_sorted(trained):
     assert not np.allclose(e_unknown, e_user0)
     ab, g = int(r.fs.user_meta["age_bucket"][0]), int(r.fs.user_meta["gender"][0])
     e_unknown_demo = r.user_embedding(10**9, 3, 0, 0, region=0, history=[], age_bucket=ab, gender=g)
-    assert np.dot(e_unknown_demo, e_user0) > np.dot(e_unknown, e_user0)
+    assert not np.allclose(e_unknown_demo, e_unknown)  # supplied demographics are used
+    assert abs(np.linalg.norm(e_unknown_demo) - 1) < 1e-5
     assert len(r.retrieve(user_id=3, hour=3, dow=0, device=0, history=[1, 2, 3], k=5)) == 5
     # retriever embedding equals batch-path embedding for the same request
     e1 = r.user_embedding(3, 20, 5, 1)

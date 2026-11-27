@@ -61,6 +61,11 @@ LADDER: list[tuple[str, str, dict]] = [
         {"train.ad_id_dropout_mode": "id_and_stats"},
     ),
     # ---- ablations around v4_full
+    (
+        "abl_mixed_day_batches",
+        "v4 with ordinary shuffled batches that mix as-of days (the ADR-0005 shortcut)",
+        {"train.batch_by_day": False},
+    ),
     ("abl_no_logq", "v4 without logQ correction", {"train.logq_correction": False}),
     ("abl_no_mns", "v4 without mixed negatives", {"train.mixed_negatives": 0}),
     ("abl_no_id_dropout", "v4 without ad-id dropout", {"train.ad_id_dropout": 0.0}),
