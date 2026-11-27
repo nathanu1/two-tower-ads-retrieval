@@ -244,11 +244,20 @@ def chart_accuracy_vs_coverage(runs: dict, out: Path, mode: str):
                 th["gray_dark"],
             )
         )
+    xs = np.array([p[1] for p in pts])
+    ys = np.array([p[2] for p in pts])
+    xr = max(xs.max() - xs.min(), 1e-9)
+    yr = max(ys.max() - ys.min(), 1e-9)
+    offsets = [(6, 4), (6, -12), (6, 18), (6, -26), (6, 32)]  # staggered for near-coincident points
+    placed: list[tuple[float, float]] = []
     for lab, x, yv, c in pts:
         ax.scatter([x], [yv], s=42, color=c, zorder=3, edgecolors=th["surface"], linewidths=1.5)
+        near = sum(1 for px, py in placed if abs(px - x) / xr < 0.08 and abs(py - yv) / yr < 0.06)
+        dx, dy = offsets[min(near, len(offsets) - 1)]
         ax.annotate(
-            lab, (x, yv), xytext=(6, 4), textcoords="offset points", fontsize=8.5, color=th["ink"]
+            lab, (x, yv), xytext=(dx, dy), textcoords="offset points", fontsize=8.5, color=th["ink"]
         )
+        placed.append((x, yv))
     ax.set_xlabel("test hit@50 (accuracy on logged positives)")
     ax.set_ylabel("catalog coverage@50 (diversity)")
     ax.set_title(
