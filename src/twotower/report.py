@@ -80,6 +80,24 @@ def _fig(w=8.2, h=4.2, th=None):
     return fig, ax
 
 
+def _ref_lines(ax, th, refs: dict[str, float], n_bars: int, fmt: str = "{:.3f}"):
+    """Vertical reference lines with labels staggered in a band below the bars."""
+    ys = [-0.55, -0.95, -1.35]
+    for i, (lab, x) in enumerate(refs.items()):
+        ax.axvline(x, color=th["gray_dark"], linewidth=1.2, zorder=2)
+        ax.text(
+            x,
+            ys[i % len(ys)],
+            f"{lab} {fmt.format(x)}",
+            color=th["gray_dark"],
+            fontsize=8.5,
+            ha="center",
+            va="center",
+            bbox={"facecolor": th["surface"], "edgecolor": "none", "pad": 1.5},
+        )
+    ax.set_ylim(-0.45 - 0.4 * min(len(refs), 3) - 0.2, n_bars - 0.4)
+
+
 def _save(fig, out: Path, name: str, mode: str):
     suffix = "" if mode == "light" else "_dark"
     fig.savefig(out / f"{name}{suffix}.png", bbox_inches="tight", facecolor=fig.get_facecolor())
@@ -103,31 +121,14 @@ def chart_ladder(runs: dict, out: Path, mode: str, metric: str = "hit@50"):
     ax.barh(y, vals, height=0.55, color=th["ordinal"][: len(names)], zorder=3)
     for yi, v in zip(y, vals, strict=True):
         ax.text(v + 0.004, yi, f"{v:.3f}", va="center", ha="left", fontsize=9, color=th["ink"])
-    ax.axvline(pop, color=th["gray_dark"], linewidth=1.2, linestyle=(0, (1, 0)), zorder=2)
-    ax.text(
-        pop,
-        len(names) - 0.35,
-        f"popularity {pop:.3f}",
-        color=th["gray_dark"],
-        fontsize=8.5,
-        ha="center",
-        va="bottom",
-    )
-    ax.axvline(oracle, color=th["gray_dark"], linewidth=1.2, zorder=2)
-    ax.text(
-        oracle,
-        len(names) - 0.35,
-        f"logged-positive oracle {oracle:.3f}",
-        color=th["gray_dark"],
-        fontsize=8.5,
-        ha="center",
-        va="bottom",
-    )
+    _ref_lines(ax, th, {"popularity": pop, "logged-positive oracle": oracle}, len(names))
     ax.set_yticks(y)
     ax.set_yticklabels(labels, color=th["ink"])
     ax.set_xlim(0, max(oracle, max(vals)) * 1.18)
     ax.set_xlabel(f"test {metric} (full-corpus ranking, logged positives)")
-    ax.set_title("Model ladder: each step adds one design change", loc="left", fontsize=11)
+    ax.set_title(
+        "Model ladder: each step adds one design change", loc="left", fontsize=11, color=th["ink"]
+    )
     _save(fig, out, "ladder_hit50", mode)
 
 
@@ -170,7 +171,9 @@ def chart_slices(runs: dict, out: Path, mode: str):
         [f"{lab}  (n={ref['slice_sizes'][s]:,})" for s, lab in slices], color=th["ink"], fontsize=9
     )
     ax.set_xlabel("test hit@50")
-    ax.set_title("Where the gains come from: hit@50 by slice", loc="left", fontsize=11)
+    ax.set_title(
+        "Where the gains come from: hit@50 by slice", loc="left", fontsize=11, color=th["ink"]
+    )
     leg = ax.legend(frameon=False, loc="lower right", fontsize=9)
     for t in leg.get_texts():
         t.set_color(th["ink"])
@@ -201,7 +204,10 @@ def chart_training_curves(runs: dict, out: Path, mode: str):
     ax.set_xlabel("epoch")
     ax.set_ylabel("validation hit@50")
     ax.set_title(
-        "Validation curves (early stopping on hit@50, patience 2)", loc="left", fontsize=11
+        "Validation curves (early stopping on hit@50, patience 2)",
+        loc="left",
+        fontsize=11,
+        color=th["ink"],
     )
     leg = ax.legend(frameon=False, fontsize=9, loc="lower right")
     for t in leg.get_texts():
@@ -244,6 +250,58 @@ def chart_accuracy_vs_coverage(runs: dict, out: Path, mode: str):
         "Accuracy vs. coverage: are gains coming from popularity collapse?", loc="left", fontsize=11
     )
     _save(fig, out, "accuracy_vs_coverage", mode)
+
+
+def chart_popularity_lift(runs: dict, out: Path, mode: str):
+    """Diverging bars of log2(pop_lift) per ladder step: < 0 recommends rarer ads than users
+    click (the PMI inversion of uncorrected softmax), > 0 amplifies popularity."""
+    th = THEMES[mode]
+    names = [n for n in LADDER if n in runs]
+    if not names:
+        return
+    vals = np.log2([_m(runs[n], "model", "pop_lift") for n in names])
+    any_run = runs[names[-1]]
+    refs = {
+        f"popularity ×{_m(any_run, 'popularity', 'pop_lift'):.2f}": np.log2(
+            _m(any_run, "popularity", "pop_lift")
+        ),
+        f"logged-positive oracle ×{_m(any_run, 'oracle_logged', 'pop_lift'):.2f}": np.log2(
+            _m(any_run, "oracle_logged", "pop_lift")
+        ),
+    }
+    neg, pos = ("#257de0", "#ec4647") if mode == "light" else ("#338ced", "#eb6263")
+    fig, ax = _fig(8.2, 0.55 * len(names) + 1.8, th)
+    y = np.arange(len(names))[::-1]
+    ax.barh(y, vals, height=0.55, color=[neg if v < 0 else pos for v in vals], zorder=3)
+    for yi, v in zip(y, vals, strict=True):
+        ax.text(
+            v + (0.04 if v >= 0 else -0.04),
+            yi,
+            f"×{2**v:.2f}",
+            va="center",
+            ha="left" if v >= 0 else "right",
+            fontsize=9,
+            color=th["ink"],
+        )
+    ax.axvline(0, color=th["axis"], linewidth=1.0, zorder=2)
+    _ref_lines(ax, th, refs, len(names), fmt="")
+    # overwrite the helper's labels with multiplicative values
+    for t in [t for t in ax.texts if t.get_text().endswith(" ")]:
+        t.set_text(t.get_text().strip())
+    ax.set_yticks(y)
+    ax.set_yticklabels([n.replace("_", " ") for n in names], color=th["ink"])
+    lim = max(abs(vals).max(), abs(min(refs.values())), abs(max(refs.values()))) * 1.35 + 0.1
+    ax.set_xlim(-lim, lim)
+    ax.set_xlabel(
+        "popularity of recommended ads ÷ popularity of clicked ads (log2 scale; 1.0 = matched)"
+    )
+    ax.set_title(
+        "Popularity lift: uncorrected softmax inverts popularity; logQ restores it",
+        loc="left",
+        fontsize=11,
+        color=th["ink"],
+    )
+    _save(fig, out, "popularity_lift", mode)
 
 
 # ---------------------------------------------------------------------------- tables
@@ -382,6 +440,7 @@ def write_report(results_dir: Path, docs_path: Path, assets_dir: Path) -> None:
         chart_slices(runs, assets_dir, mode)
         chart_training_curves(runs, assets_dir, mode)
         chart_accuracy_vs_coverage(runs, assets_dir, mode)
+        chart_popularity_lift(runs, assets_dir, mode)
 
     auto = render_auto_section(runs)
     begin, end = "<!-- AUTO:BEGIN -->", "<!-- AUTO:END -->"
