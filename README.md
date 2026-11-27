@@ -16,7 +16,7 @@ intervals, and an ablation ladder where every step changes exactly one thing.
   <img alt="Model ladder: test hit@50 for v0 (ids only) through v4 (full model), with popularity and logged-positive-oracle reference lines" src="assets/ladder_hit50.png" width="820">
 </picture>
 
-{{HEADLINE}}
+**Status: ladder 3/6 steps evaluated; numbers below update as runs finish.** So far, the logQ-corrected model (v2) reaches hit@50 = 0.361 on full-corpus ranking against 0.277 for the popularity baseline and a logged-positive ceiling of 0.429, with 12× the catalog coverage and an exposure-free expected CTR of 0.090 vs 0.051. The two uncorrected models (v0, v1) sit *below* popularity: in-batch softmax without the correction learns to rank by pointwise mutual information and actively suppresses popular ads.
 
 ## Why a two-tower model
 
@@ -89,7 +89,23 @@ after the first results exposed the oracle problem.
 
 ## Results
 
-{{RESULTS}}
+Test days 12–13, every test click ranked against all ads live that day (≈4,900 candidates). Full tables with slices, ablations, confidence intervals and ANN parity: [`docs/experiments.md`](docs/experiments.md).
+
+| run | what changed | hit@10 | hit@50 | coverage@50 | pop. lift | exp. CTR@10 |
+|---|---|---|---|---|---|---|
+| **v0_mf_ids_only** | user_id × ad_id only (matrix factorisation), in-batch softmax, no correction | 0.035 | 0.076 | 0.944 | 0.60 | 0.0552 |
+| **v1_content** | + demographics, context, ad hierarchy, content and performance features | 0.033 | 0.087 | 0.640 | 0.63 | 0.0830 |
+| **v2_logq** | + logQ sampling-bias correction | 0.177 | 0.361 | 0.121 | 1.28 | 0.0900 |
+| _popularity_ | most-clicked ads in training | 0.130 | 0.277 | 0.010 | 1.39 | 0.0506 |
+| _oracle_logged_ | ceiling: true P(shown)·P(click) | 0.221 | 0.429 | 0.315 | 1.12 | 0.1096 |
+| _oracle_relevance_ | true P(click | shown), ignores exposure | 0.058 | 0.167 | 0.710 | 0.74 | 0.2130 |
+
+**What the first full run taught us.** With ordinary shuffled batches, every content-feature model collapsed *below random* while its training loss improved. Point-in-time statistics (click counts, cumulative impressions) encode the event day on both towers, so inside a mixed-day batch the positive was the only candidate whose snapshot matched the user's. Day-stratified batches removed the shortcut; the diagnosis and measurements are in [ADR-0005](docs/adr/0005-day-stratified-batches.md), and the collapsed runs are archived under `results/_archive_mixed_day_batches/` as evidence.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/popularity_lift_dark.png">
+  <img alt="Popularity lift per ladder step: uncorrected models recommend rarer ads than users click; logQ restores the balance" src="assets/popularity_lift.png" width="820">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/slices_hit50_dark.png">
