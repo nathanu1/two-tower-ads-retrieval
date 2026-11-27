@@ -120,12 +120,26 @@ def quick_eval(
 
 
 def _ad_feats_with_id_dropout(
-    ad: dict[str, torch.Tensor], p: float, gen: torch.Generator
-) -> dict[str, torch.Tensor]:
+    ad: dict[str, torch.Tensor],
+    ad_num: torch.Tensor,
+    p: float,
+    gen: torch.Generator,
+    cold_num: torch.Tensor | None = None,
+    ad_idx: torch.Tensor | None = None,
+) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
+    """Randomly turn positives into look-alike cold-start ads (DropoutNet-style).
+
+    With ``cold_num`` given, the dropped rows also take a new ad's behavioural stats, so
+    the tower sees (UNK id, prior CTR, zero impressions, real content) — exactly the
+    input a never-shown ad produces at serving time.
+    """
     if p <= 0 or "ad_id" not in ad:
-        return ad
+        return ad, ad_num
     drop = torch.rand(ad["ad_id"].shape, generator=gen) < p
-    return {**ad, "ad_id": torch.where(drop, torch.full_like(ad["ad_id"], UNK), ad["ad_id"])}
+    feats = {**ad, "ad_id": torch.where(drop, torch.full_like(ad["ad_id"], UNK), ad["ad_id"])}
+    if cold_num is not None and ad_idx is not None and ad_num.shape[1]:
+        ad_num = torch.where(drop[:, None], cold_num[ad_idx], ad_num)
+    return feats, ad_num
 
 
 def train(cfg: ExperimentConfig, prepared: Prepared | None = None, verbose: bool = True) -> dict:
@@ -152,6 +166,11 @@ def train(cfg: ExperimentConfig, prepared: Prepared | None = None, verbose: bool
     eligible_neg = np.flatnonzero(fs.ad_meta["start_day"] < cfg.data.val_day)
     rng = np.random.default_rng(tcfg.seed)
     gen = torch.Generator().manual_seed(tcfg.seed)
+    cold_num = None
+    if tcfg.ad_id_dropout > 0 and tcfg.ad_id_dropout_mode == "id_and_stats":
+        cold_num = torch.from_numpy(fs.cold_ad_numeric(np.arange(fs.n_ads)))
+    elif tcfg.ad_id_dropout_mode not in ("id", "id_and_stats"):
+        raise ValueError(f"unknown ad_id_dropout_mode {tcfg.ad_id_dropout_mode}")
 
     history: list[dict] = []
     best_metric, best_state, best_epoch, bad_epochs = -1.0, None, -1, 0
@@ -160,8 +179,10 @@ def train(cfg: ExperimentConfig, prepared: Prepared | None = None, verbose: bool
         t0 = time.time()
         tot_loss, n_batches, diag_acc = 0.0, 0, 0.0
         for b in iterate_batches(p.train, tcfg.batch_size, shuffle=True, generator=gen):
-            ad_feats = _ad_feats_with_id_dropout(b.ad, tcfg.ad_id_dropout, gen)
-            u, a = model(b.user, b.user_num, ad_feats, b.ad_num)
+            ad_feats, ad_num = _ad_feats_with_id_dropout(
+                b.ad, b.ad_num, tcfg.ad_id_dropout, gen, cold_num, b.ad_idx
+            )
+            u, a = model(b.user, b.user_num, ad_feats, ad_num)
             if tcfg.loss == "in_batch_softmax":
                 lq = log_q[b.ad_idx] if tcfg.logq_correction else None
                 extra_a = extra_idx = extra_lq = None

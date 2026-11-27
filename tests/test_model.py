@@ -160,3 +160,20 @@ def test_learnable_temperature_is_a_parameter():
     m2 = TwoTowerModel(user, ad, ModelConfig(learnable_temperature=False))
     assert "log_temperature" not in {n for n, _ in m2.named_parameters()}
     assert np.isclose(m2.temperature.detach().item(), 0.05)
+
+
+def test_id_dropout_with_stats_replaces_both():
+    from twotower.train import _ad_feats_with_id_dropout
+
+    ad = {"ad_id": torch.arange(2, 12), "category": torch.ones(10, dtype=torch.long)}
+    num = torch.ones(10, 3)
+    cold = torch.full((100, 3), -5.0)
+    idx = torch.arange(10)
+    gen = torch.Generator().manual_seed(0)
+    feats, out = _ad_feats_with_id_dropout(ad, num, 1.0, gen, cold, idx)
+    assert (feats["ad_id"] == 0).all() and torch.equal(feats["category"], ad["category"])
+    assert (out == -5.0).all()
+    feats2, out2 = _ad_feats_with_id_dropout(ad, num, 1.0, gen)  # id-only mode keeps stats
+    assert (feats2["ad_id"] == 0).all() and torch.equal(out2, num)
+    feats3, out3 = _ad_feats_with_id_dropout(ad, num, 0.0, gen, cold, idx)
+    assert torch.equal(feats3["ad_id"], ad["ad_id"]) and torch.equal(out3, num)

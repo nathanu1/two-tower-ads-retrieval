@@ -116,3 +116,11 @@ def test_feature_space_roundtrip(fitted):
     for k in a["user"]:
         np.testing.assert_array_equal(a["user"][k], b["user"][k])
     np.testing.assert_allclose(a["ad_num"], b["ad_num"])
+
+
+def test_cold_ad_numeric_matches_launch_day_profile(fitted):
+    split, fs = fitted
+    launched_day0 = np.flatnonzero(fs.ad_meta["start_day"] == 0)[:20]
+    # on day 0 nothing has been shown yet, so the point-in-time stats equal the cold profile
+    expect = fs._standardise(fs._ad_numeric_raw(launched_day0, np.zeros(20, np.int64)), "ad")
+    np.testing.assert_allclose(fs.cold_ad_numeric(launched_day0), expect, atol=1e-6)

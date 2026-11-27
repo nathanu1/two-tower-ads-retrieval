@@ -283,6 +283,16 @@ class FeatureSpace:
         ctr = (clks + self.ctr_prior * self.ctr_smoothing) / (imps + self.ctr_smoothing)
         return np.stack([ctr, np.log1p(imps), self.log_bid[ad_id]], 1).astype(np.float32)
 
+    def cold_ad_numeric(self, ad_id: np.ndarray) -> np.ndarray:
+        """Standardised ad numerics as a *brand-new* ad would have them (no impressions yet)."""
+        ad_id = np.asarray(ad_id, dtype=np.int64)
+        n = len(ad_id)
+        raw = np.stack(
+            [np.full(n, self.ctr_prior, np.float32), np.zeros(n, np.float32), self.log_bid[ad_id]],
+            1,
+        )
+        return self._standardise(raw, "ad")
+
     def _standardise(self, x: np.ndarray, key: str) -> np.ndarray:
         mean, std = self.num_stats[key]
         return ((x - mean) / std).astype(np.float32)

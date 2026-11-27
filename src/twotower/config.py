@@ -51,6 +51,10 @@ class TrainConfig:
     logq_correction: bool = True
     mixed_negatives: int = 0  # extra uniformly sampled ads per batch (MNS)
     ad_id_dropout: float = 0.0  # replace ad_id with UNK with this prob (cold-start robustness)
+    # "id": only the id is dropped. "id_and_stats": the ad's behavioural stats (hist CTR,
+    # impressions) are also replaced by a brand-new ad's profile, so the dropped example
+    # looks exactly like a cold-start ad would at serving time.
+    ad_id_dropout_mode: str = "id"
     batch_size: int = 1024
     epochs: int = 10
     lr: float = 1e-3

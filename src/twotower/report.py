@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-LADDER = ["v0_mf_ids_only", "v1_content", "v2_logq", "v3_history", "v4_full"]
+LADDER = ["v0_mf_ids_only", "v1_content", "v2_logq", "v3_history", "v4_full", "v5_cold_sim"]
 REFERENCES = ["random", "popularity", "oracle_relevance", "oracle_logged"]
 
 THEMES = {
@@ -28,7 +28,7 @@ THEMES = {
         "axis": "#c2c2c2",
         "gray": "#9c9c9c",
         "gray_dark": "#666666",
-        "ordinal": ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96"],  # steps 250..650
+        "ordinal": ["#84b9f3", "#6aabf1", "#519ced", "#257de0", "#1b64be", "#0f4a96"],  # 250..650
         "cat": ["#257de0", "#f47230", "#00b894"],
     },
     "dark": {
@@ -39,7 +39,7 @@ THEMES = {
         "axis": "#474747",
         "gray": "#6e6e6e",
         "gray_dark": "#9c9c9c",
-        "ordinal": ["#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac"],  # steps 200..600
+        "ordinal": ["#9dc8f7", "#84b9f3", "#6aabf1", "#338ced", "#2370cd", "#1757ac"],  # 200..600
         "cat": ["#338ced", "#e76624", "#00a888"],
     },
 }
@@ -133,9 +133,10 @@ def chart_ladder(runs: dict, out: Path, mode: str, metric: str = "hit@50"):
 
 def chart_slices(runs: dict, out: Path, mode: str):
     th = THEMES[mode]
+    best = "v5_cold_sim" if "v5_cold_sim" in runs else "v4_full"
     series = [
         (n, lab)
-        for n, lab in (("v4_full", "v4 full"), ("v0_mf_ids_only", "v0 ids only"))
+        for n, lab in ((best, best.replace("_", " ")), ("v0_mf_ids_only", "v0 ids only"))
         if n in runs
     ]
     if not series:
@@ -317,7 +318,7 @@ def table_ablations(runs: dict) -> str:
 
 
 def table_slices(runs: dict) -> str:
-    names = [n for n in ("v0_mf_ids_only", "v2_logq", "v4_full") if n in runs]
+    names = [n for n in ("v0_mf_ids_only", "v2_logq", "v4_full", "v5_cold_sim") if n in runs]
     if not names:
         return ""
     ref = runs[names[-1]]

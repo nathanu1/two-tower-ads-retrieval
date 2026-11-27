@@ -55,6 +55,11 @@ LADDER: list[tuple[str, str, dict]] = [
         {**NO_TRICKS},
     ),
     ("v4_full", "+ ad-id dropout 0.1 and 512 mixed uniform negatives", {}),
+    (
+        "v5_cold_sim",
+        "+ id-dropout also masks the ad's performance stats (dropped rows look like brand-new ads)",
+        {"train.ad_id_dropout_mode": "id_and_stats"},
+    ),
     # ---- ablations around v4_full
     ("abl_no_logq", "v4 without logQ correction", {"train.logq_correction": False}),
     ("abl_no_mns", "v4 without mixed negatives", {"train.mixed_negatives": 0}),
