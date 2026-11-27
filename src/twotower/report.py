@@ -134,11 +134,12 @@ def chart_ladder(runs: dict, out: Path, mode: str, metric: str = "hit@50"):
 
 def chart_slices(runs: dict, out: Path, mode: str):
     th = THEMES[mode]
-    best = "v5_cold_sim" if "v5_cold_sim" in runs else "v4_full"
+    ladder_done = [n for n in LADDER if n in runs]
+    best = ladder_done[-1] if ladder_done else None  # latest ladder step available
     series = [
         (n, lab)
-        for n, lab in ((best, best.replace("_", " ")), ("v0_mf_ids_only", "v0 ids only"))
-        if n in runs
+        for n, lab in ((best, (best or "").replace("_", " ")), ("v0_mf_ids_only", "v0 ids only"))
+        if n in runs and n is not None
     ]
     if not series:
         return

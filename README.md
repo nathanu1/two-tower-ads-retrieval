@@ -1,5 +1,7 @@
 # Two-Tower Ad Retrieval
-Prototype Learning Practice
+
+_Prototype Learning Practice_ — a personal project built to show, end to end, how a production-style retrieval model is designed, evaluated and improved.
+
 A complete, evaluated two-tower retrieval system for ad recommendation: a **user tower**
 (id, demographics, context, click history) and an **ad tower** (id hierarchy, content,
 performance signals) trained on click logs with in-batch sampled softmax and logQ
@@ -58,8 +60,8 @@ Decision records: [`docs/adr/`](docs/adr/).
 | Metrics | `src/twotower/model/metrics.py` | exact-rank full-corpus hit@K / NDCG / MRR, coverage, popularity bias, per-day candidate sets, slices |
 | Training / evaluation | `src/twotower/train.py`, `evaluate.py` | early stopping on validation hit@50; report with baselines, two oracles, `exp_ctr@10`, bootstrap CI, slices, ANN parity |
 | Serving | `src/twotower/index.py`, `retriever.py`, `scripts/serve.py` | FAISS flat / HNSW, `Retriever.retrieve(user, context, k)`, FastAPI wrapper |
-| Experiments | `scripts/run_ablations.py`, `src/twotower/report.py` | the v0→v4 ladder + ablations → [`docs/experiments.md`](docs/experiments.md) and the charts in `assets/` |
-| Tests + CI | `tests/`, `.github/workflows/ci.yml` | 39 tests: leakage guards, loss vs. manual math, metrics vs. argsort, FAISS parity, end-to-end train/eval/retrieve |
+| Experiments | `scripts/run_ablations.py`, `src/twotower/report.py` | the v0→v5 ladder + ablations → [`docs/experiments.md`](docs/experiments.md) and the charts in `assets/` |
+| Tests + CI | `tests/`, `.github/workflows/ci.yml` | 44 tests: leakage guards, loss vs. manual math, metrics vs. argsort, FAISS parity, end-to-end train/eval/retrieve |
 
 ### Features
 
@@ -98,7 +100,7 @@ Test days 12–13, every test click ranked against all ads live that day (≈4,9
 | **v2_logq** | + logQ sampling-bias correction | 0.177 | 0.361 | 0.121 | 1.28 | 0.0900 |
 | _popularity_ | most-clicked ads in training | 0.130 | 0.277 | 0.010 | 1.39 | 0.0506 |
 | _oracle_logged_ | ceiling: true P(shown)·P(click) | 0.221 | 0.429 | 0.315 | 1.12 | 0.1096 |
-| _oracle_relevance_ | true P(click | shown), ignores exposure | 0.058 | 0.167 | 0.710 | 0.74 | 0.2130 |
+| _oracle_relevance_ | true P(click given shown), ignores exposure | 0.058 | 0.167 | 0.710 | 0.74 | 0.2130 |
 
 **What the first full run taught us.** With ordinary shuffled batches, every content-feature model collapsed *below random* while its training loss improved. Point-in-time statistics (click counts, cumulative impressions) encode the event day on both towers, so inside a mixed-day batch the positive was the only candidate whose snapshot matched the user's. Day-stratified batches removed the shortcut; the diagnosis and measurements are in [ADR-0005](docs/adr/0005-day-stratified-batches.md), and the collapsed runs are archived under `results/_archive_mixed_day_batches/` as evidence.
 
@@ -179,7 +181,7 @@ src/twotower/
   model/            towers.py · losses.py · metrics.py
   train.py · evaluate.py · index.py · retriever.py · baselines.py · report.py · config.py
 scripts/            generate_data.py · train.py · evaluate.py · run_ablations.py · serve.py
-tests/              39 tests, ~40 s on CPU
+tests/              44 tests, ~40 s on CPU
 assets/             charts (light + dark)
 results/<run>/      model.pt · feature_space.pt · config.yaml · train.json · eval.json
 ```

@@ -7,6 +7,7 @@
 | **v0_mf_ids_only** | user_id × ad_id only (matrix factorisation), in-batch softmax, no correction | 0.0346 | 0.0757 | 0.1112 | 0.0226 | 0.944 | 0.598 | 0.0552 | 3 |
 | **v1_content** | + demographics, context, ad hierarchy, content and performance features | 0.0333 | 0.0875 | 0.1361 | 0.0192 | 0.640 | 0.627 | 0.0830 | 0 |
 | **v2_logq** | + logQ sampling-bias correction | 0.1768 | 0.3610 | 0.4602 | 0.1039 | 0.121 | 1.282 | 0.0900 | 4 |
+| **v3_history** | + user click history (last 20 ad ids + categories, shared ad-id table) | 0.1781 | 0.3606 | 0.4611 | 0.1052 | 0.127 | 1.278 | 0.0917 | 4 |
 | _random_ | reference | 0.0020 | 0.0107 | 0.0210 | 0.0009 | 1.000 | 0.514 | 0.0226 | – |
 | _popularity_ | reference | 0.1304 | 0.2766 | 0.3711 | 0.0706 | 0.010 | 1.392 | 0.0506 | – |
 | _oracle_relevance_ | reference | 0.0578 | 0.1673 | 0.2552 | 0.0312 | 0.710 | 0.737 | 0.2130 | – |
