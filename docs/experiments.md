@@ -87,7 +87,45 @@ on demand.
 
 ## Ablations around the full model
 
-_Running; this section is filled in when the eight ablation runs complete._
+Each ablation changes one thing relative to `v4_full` (hit@50 0.361, CI 0.358–0.364).
+
+| ablation | hit@50 | Δ | what it says |
+|---|---|---|---|
+| no logQ correction | 0.200 | −0.161 | the one change that matters; see below |
+| BPR loss (1 uniform negative) | 0.057 | −0.304 | validation 0.335, test collapse: new-ad flood (54% of top-50 slots are cold ads) |
+| mixed-day batches | 0.047 | −0.314 | reproduces the ADR-0005 shortcut; 33% of slots are cold ads; snapshot day is not the cause |
+| no id-dropout | 0.356 | −0.005 | id-dropout helps slightly even without stats masking |
+| no shared ad-id table | 0.357 | −0.004 | sharing the table between history pooling and the ad tower is worth half a point |
+| no mixed negatives | 0.361 | −0.000 | 512 uniform negatives do nothing here |
+| temperature 0.10 | 0.362 | +0.001 | flat between 0.05 and 0.10 |
+| learnable temperature | 0.361 | −0.000 | learns τ = 0.055 and stays there |
+
+**logQ is the whole story on logged positives, but not on relevance.** Without the
+correction, and with every other feature and trick in place, hit@50 drops 16 points to
+0.200. Yet that model has the highest exposure-free expected CTR of any trained model
+(0.103 vs 0.090), five times the coverage (0.50 vs 0.11), and real cold-start recall
+(0.075). It inherits less of the logging policy's bias and is less able to reproduce the
+policy's choices. Which one you ship is a product decision about exploitation versus
+exploration, and the two metrics are what make that decision explicit.
+
+**Two runs pass validation and fail the test: the new-ad flood.** BPR reaches validation
+hit@50 of 0.335; mixed-day batches reach 0.348. On the test days both score below 0.06.
+The mechanism is visible in the top-50 composition: cold-start ads (10.6% of the catalog)
+occupy 54% and 33% of recommended slots respectively, against 0% for v4 and 4.8% for v5.
+Positives clicked on their launch day carry zero cumulative impressions; the uniform
+negatives BPR samples from ads already live almost never do; so "no history" becomes a
+positive cue. Softmax with logQ learns a popularity term that dominates that cue; BPR with
+one uniform negative learns no popularity term at all. The validation day has only a
+handful of zero-history ads, so the flood cannot show there; the test window launches
+532. Re-evaluating both models with the day-11 snapshot leaves them at 0.099 and 0.046,
+so it is not snapshot extrapolation. Two consequences went back into the harness:
+`new_item_share@50` is now a standard metric (healthy is a few percent; 0 is exclusion,
+30%+ is a flood), and validation days should be chosen to include a launch wave.
+
+**Everything else is noise or half a point.** Mixed negatives, temperature in
+[0.05, 0.10] and learnable temperature are indistinguishable from the base within the
+confidence interval. The shared ad-id table and id-dropout are each worth about half a
+point and are kept because they are free.
 
 ## Serving
 

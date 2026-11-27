@@ -21,6 +21,10 @@ to fool.
 5. **Baselines**: random, popularity, ID-only two tower (v0), and two **oracles** (see Amendment): one ranking by true relevance, one ranking by the probability of being *logged as a positive*.
 8. **Exposure-free metric**: `exp_ctr@10`, the mean true click probability of the top-10 under the generator's click model. Only possible with synthetic data; it answers "what CTR would we get if we served this list?" independently of what the logging policy chose to show.
 9. **Uncertainty**: 95% bootstrap CI on the headline hit@50 (per-query resampling).
+10. **New-item share@50** (added after the ablations): the fraction of recommended slots
+    taken by items with no training clicks. Two ablations passed validation and collapsed
+    on test because freshly launched ads flooded their top-K; the validation day had too
+    few launches to show it. See `docs/experiments.md` §Ablations.
 6. **ANN parity**: report approximate-index recall against exact search.
 7. **Model selection** on validation HitRate@50 only; test is read once per experiment.
 

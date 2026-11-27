@@ -99,6 +99,7 @@ up to 8 `keywords` (pooled), smoothed historical CTR, log impressions, log bid �
 | **Bootstrap 95% CI** on hit@50 | so a 0.3-point gain is not mistaken for a result |
 | **Coverage@50 and popularity lift** | a model can raise hit@K by recommending the same 100 ads to everyone |
 | **Day-stratified batches** | point-in-time features leak the event day into in-batch negatives otherwise ([ADR-0005](docs/adr/0005-day-stratified-batches.md)) |
+| **New-item share@50** | a model that over-scores items without history passes a validation day with few launches and floods its top-K when a launch wave arrives; BPR put cold ads in 54% of its slots |
 | **ANN parity**: HNSW recall vs exact, single-query latency | approximation cost is a number, not an assumption |
 
 See [ADR-0004](docs/adr/0004-evaluation-protocol.md), including the amendment written
@@ -152,9 +153,14 @@ under `results/_archive_mixed_day_batches/` as evidence.
   <img alt="Accuracy vs catalog coverage for every run and reference" src="assets/accuracy_vs_coverage.png" width="760">
 </picture>
 
-Ablations around the full model (logQ off, mixed negatives off, id-dropout off, BPR loss,
-temperature 0.1 and learnable, separate ad-id tables, mixed-day batches) are in
-[`docs/experiments.md`](docs/experiments.md).
+**Ablations around the full model.** Removing the logQ correction costs 16 points
+(0.361 → 0.200) even with every other feature in place, although that model has the best
+exposure-free CTR and real cold-start recall, which makes exploitation versus exploration
+an explicit choice. Mixed negatives, temperature (0.05, 0.10, learned 0.055) change
+nothing; the shared ad-id table and id-dropout each add about half a point. BPR and
+mixed-day batches pass validation (0.33–0.35) and collapse on test (0.06, 0.05) because
+cold ads flood their top-50 (54% and 33% of slots), which is why `new_item_share@50` is
+now a standard metric. Full tables: [`docs/experiments.md`](docs/experiments.md).
 
 ## Quickstart
 
