@@ -43,5 +43,5 @@
 ### ANN parity (ad embeddings of the full model)
 | index | items | recall@100 vs exact | p50 latency | p99 latency |
 |---|---|---|---|---|
-| IndexFlatIP (exact) | 5,000 | 1.000 | 0.060 ms | 0.102 ms |
-| IndexHNSWFlat (M=32, efSearch=128) | 5,000 | 0.9986 | 0.056 ms | 0.088 ms |
+| IndexFlatIP (exact) | 5,000 | 1.000 | 0.060 ms | 0.083 ms |
+| IndexHNSWFlat (M=32, efSearch=128) | 5,000 | 0.9986 | 0.058 ms | 0.085 ms |

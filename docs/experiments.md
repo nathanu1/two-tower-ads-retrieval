@@ -112,6 +112,9 @@ exploration, and the two metrics are what make that decision explicit.
 hit@50 of 0.335; mixed-day batches reach 0.348. On the test days both score below 0.06.
 The mechanism is visible in the top-50 composition: cold-start ads (10.6% of the catalog)
 occupy 54% and 33% of recommended slots respectively, against 0% for v4 and 4.8% for v5.
+Counting every item with no training clicks (cold launches plus inventory that was live
+but never clicked), the shares are 99% and 93% against 0.3% for v4 and 5.1% for v5; that
+broader share is what `new_item_share@50` reports in the tables below.
 Positives clicked on their launch day carry zero cumulative impressions; the uniform
 negatives BPR samples from ads already live almost never do; so "no history" becomes a
 positive cue. Softmax with logQ learns a popularity term that dominates that cue; BPR with
@@ -182,8 +185,8 @@ items (ADR-0003).
 ### ANN parity (ad embeddings of the full model)
 | index | items | recall@100 vs exact | p50 latency | p99 latency |
 |---|---|---|---|---|
-| IndexFlatIP (exact) | 5,000 | 1.000 | 0.060 ms | 0.102 ms |
-| IndexHNSWFlat (M=32, efSearch=128) | 5,000 | 0.9986 | 0.056 ms | 0.088 ms |
+| IndexFlatIP (exact) | 5,000 | 1.000 | 0.060 ms | 0.083 ms |
+| IndexHNSWFlat (M=32, efSearch=128) | 5,000 | 0.9986 | 0.058 ms | 0.085 ms |
 
 <!-- AUTO:END -->
 
