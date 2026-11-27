@@ -261,7 +261,10 @@ def chart_accuracy_vs_coverage(runs: dict, out: Path, mode: str):
     ax.set_xlabel("test hit@50 (accuracy on logged positives)")
     ax.set_ylabel("catalog coverage@50 (diversity)")
     ax.set_title(
-        "Accuracy vs. coverage: are gains coming from popularity collapse?", loc="left", fontsize=11
+        "Accuracy vs. coverage: are gains coming from popularity collapse?",
+        loc="left",
+        fontsize=11,
+        color=th["ink"],
     )
     _save(fig, out, "accuracy_vs_coverage", mode)
 
