@@ -1,5 +1,103 @@
 # Experiments
 
+All runs share one generated dataset (`SyntheticConfig` defaults, seed 42: 20,000 users,
+5,000 ads, 14 days, 20M impressions, 625k clicks) and one training seed. Train = days 0–10
+(480k clicks), validation = day 11 (42k), test = days 12–13 (87k). Every test click is
+ranked against all ads live on its day (4,733 at the start of the test window). Each
+ladder step changes exactly one thing relative to the step before it; the ablations change
+one thing relative to `v4_full`. Numbers are test-set; model selection used validation
+hit@50 only. One run takes 2–4 minutes on 4 CPU cores.
+
+## Reading the ladder
+
+**1. Uncorrected in-batch softmax ranks by pointwise mutual information (v0, v1).**
+With in-batch negatives drawn from the click distribution and no correction, the optimum
+of the softmax is `log P(ad | user) − log P(ad)`, so popular ads are actively suppressed.
+Both uncorrected models recommend ads that are *less* popular than the ones users clicked
+(popularity lift 0.60 and 0.63; two thirds of their top-50 are tail items) and land far
+below the popularity baseline on logged positives (0.076 and 0.088 vs 0.277). Adding
+content features (v1) hardly changes that number, yet it is not useless: exposure-free
+expected CTR@10 rises from 0.055 to 0.083, and v1 is the first model to retrieve any
+cold-start ads (hit@50 0.050), precisely *because* the PMI objective does not penalise
+ads with no history.
+
+**2. The logQ correction is the one large lever (v2).** Subtracting `log q(ad)` from each
+logit turns the objective back into an estimate of the full softmax. Hit@50 goes from
+0.088 to **0.361** (95% bootstrap CI 0.358–0.364), above popularity (0.277) and most of
+the way to the logged-positive ceiling (0.429). Coverage falls from 0.64 to 0.12 and the
+popularity lift flips to 1.28: the model now concentrates on head items, as the logged
+positives do (73% of test clicks are on the top-20% of ads). Cold-start recall collapses
+to 0.003: once the model has learned that popularity predicts clicks, an ad with zero
+impressions is buried.
+
+**3. Null results are results (v3, v4).** Adding the user's last-20 clicked ads and
+categories (v3) changes hit@50 by −0.0004; adding id-dropout and 512 mixed uniform
+negatives (v4) changes it by +0.0000. Both are inside v2's confidence interval. History
+does raise exposure-free CTR slightly (0.0900 → 0.0917) and helps the few users with no
+training clicks (n = 133) not at all beyond what context already gives. In this synthetic
+world user interests are stationary, so a trained `user_id` embedding already carries what
+a 20-click history would add; the production question — does history substitute for the
+id on *new* users — is one the roadmap flags for a follow-up ablation.
+
+**4. Cold-start needs the statistics masked, not just the id (v5).** Id-dropout (v4)
+replaces `ad_id` with UNK but leaves the ad's point-in-time stats intact, and a positive
+with many impressions and a UNK id does not look like a new ad. Masking the stats too, so
+dropped positives carry (UNK id, prior CTR, zero impressions, real content), is the only
+change in the ladder that moves cold-start recall: **0.000 → 0.057** on 6,359 cold
+queries. The cost is 0.8 points of aggregate hit@50 (0.361 → 0.353; the intervals do not
+overlap, so it is real) and 2 points on ads launched mid-training. The dropout rate is a
+knob between established and new inventory; 0.1 is a defensible default for ads, where
+new creatives are the business.
+
+**5. Where the remaining headroom is.** Against the logged-positive oracle by slice:
+
+| slice | v2_logq | oracle | gap |
+|---|---|---|---|
+| ads launched before training (81%) | 0.405 | 0.429 | 2.4 pts |
+| ads launched mid-training (10%) | 0.256 | 0.415 | 16 pts |
+| cold-start ads (7%) | 0.003 | 0.391 | 39 pts |
+| tail-80% positives (27%) | 0.026 | 0.160 | 13 pts |
+
+On the inventory it has seen enough of, the model is close to the ceiling. The gap is
+new ads and tail items — exactly where the logging policy gives the least signal and
+where hard negatives, exploration, or content pre-training would have to do the work.
+
+**6. The two metrics disagree, and that is the point.** The relevance oracle (true click
+probability, ignoring exposure) scores *below popularity* on logged positives (0.167 vs
+0.277) while having by far the best expected CTR (0.213 vs 0.051). Logged positives
+reward imitating the logging policy; expected CTR rewards finding what users would click.
+The ladder models get ~0.09 on expected CTR — 1.8× popularity but less than half the
+relevance ceiling — which is the honest statement of how much of the policy's bias they
+inherit. In production this is the offline-replay vs. online-A/B gap; here it is
+measurable.
+
+## The shortcut we found first
+
+The first full-data run used ordinary shuffled batches, and every content-feature model
+collapsed *below random* (hit@50 of 0.004, 0.003, 0.019 for v1–v3 vs 0.011 random) while
+training loss fell and in-batch accuracy rose. Point-in-time features encode the event
+day on both towers (a linear probe recovers the day with R² 0.41 from the user numerics
+and 0.35 from the ad numerics), so in a mixed-day batch the positive was the only candidate
+whose snapshot matched the user's. Freezing the ad statistics to one snapshot dropped the
+trained model's in-batch accuracy from 0.035 to 0.003. Day-stratified batches fixed it;
+the diagnosis, the alternatives and the measurements are in
+[ADR-0005](adr/0005-day-stratified-batches.md), the collapsed runs are archived under
+`results/_archive_mixed_day_batches/`, and `abl_mixed_day_batches` reproduces the effect
+on demand.
+
+## Ablations around the full model
+
+_Running; this section is filled in when the eight ablation runs complete._
+
+## Serving
+
+HNSW (M = 32, efSearch = 128) recovers 99.8% of the exact top-100 over the 5,000-ad
+catalog at 0.06 ms per query against 0.07 ms for brute force. At this size the measurement
+validates the pipeline, not the trade-off; the index choice starts to matter around 10⁵–10⁶
+items (ADR-0003).
+
+## Tables
+
 <!-- AUTO:BEGIN -->
 ### Main ladder (test days 12–13, full-corpus ranking)
 | run | what changed | hit@10 | hit@50 | hit@100 | ndcg@10 | coverage@50 | pop_lift | exp_ctr@10 | best epoch |
@@ -39,3 +137,11 @@ _no ablation runs found_
 | IndexHNSWFlat (M=32, efSearch=128) | 5,000 | 0.9986 | 0.056 ms | 0.088 ms |
 
 <!-- AUTO:END -->
+
+## Reproduce
+
+```bash
+python scripts/generate_data.py --out data
+python scripts/run_ablations.py            # all runs + this file's tables + charts
+python scripts/run_ablations.py --only v2_logq --force
+```

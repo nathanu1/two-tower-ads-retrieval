@@ -204,8 +204,8 @@ users.parquet  ads.parquet  clicks.parquet (user_id, ad_id, ts, device, region, 
 |----------|--------|-------------|-----|
 | Objective | in-batch softmax + logQ | BPR, full softmax | full softmax is O(N) per step; BPR converges slower and ignores the popularity bias of in-batch sampling |
 | Score | dot product on unit vectors with temperature | raw dot, cosine without τ, MLP head | MLP head breaks ANN; unit-norm + τ is stable and index-friendly |
-| Ids | vocab + UNK | hashing | hashing makes cold-start untestable (collisions); vocab is correct at demo scale |
-| History pooling | masked mean | attention / GRU | attention adds ~0 on 14 days of synthetic history; left as a flagged extension |
+| Ids | vocab + UNK, dropout masks id **and** stats | hashing | hashing makes cold-start untestable (collisions); id-only dropout leaves cold-start at zero (ADR-0002 amendment) |
+| History pooling | masked mean | attention / GRU | history itself adds ~0 on this data (v3 = v2 within CI); sequence modelling is a flagged extension once history carries signal |
 | Evaluation | full-corpus ranking, temporal split | sampled negatives, random split | both alternatives inflate metrics and reorder model comparisons |
 | Index | FAISS HNSW | IVF-PQ, ScaNN | HNSW has the best recall/latency at 10^5–10^6; PQ needed only when memory-bound |
 

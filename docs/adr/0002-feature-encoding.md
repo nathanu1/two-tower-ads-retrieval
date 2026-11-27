@@ -1,6 +1,6 @@
 # ADR-0002: Feature encoding — vocab tables with UNK vs. feature hashing
 
-**Status:** Accepted (with a stated production reversal)
+**Status:** Accepted (with a stated production reversal; amended after the ladder results)
 **Date:** 2026-11-27
 **Deciders:** project owner
 
@@ -66,6 +66,16 @@ content features entirely for seen ads and then collapse on UNK at serving time
 - `features.Vocab` is a first-class artifact saved next to the checkpoint.
 - Numeric features (hist CTR, bid, click counts) use training-window statistics, frozen at train time, to avoid target leakage.
 - The production reversal is explicit: swap `Vocab.encode` for `hash(id) % B` and drop the artifact; the tower code does not change.
+
+## Amendment: id-dropout alone does not fix cold-start
+
+The ladder showed that dropping the id (v4) left cold-start hit@50 at exactly 0.000 on
+6,359 queries. The tower still saw the ad's point-in-time statistics, and "many
+impressions + UNK id" is not what a new ad looks like at serving time; the model had
+learned that zero impressions means never clicked. Replacing the statistics with a new
+ad's profile as well (`ad_id_dropout_mode: id_and_stats`, v5) gives 0.057 at a cost of
+0.8 points of aggregate hit@50. The recommended serving configuration
+(`configs/serving.yaml`) uses it. See `docs/experiments.md` §4.
 
 ## Action items
 
