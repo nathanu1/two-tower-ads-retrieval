@@ -1,0 +1,43 @@
+name: abl_no_mns
+description: v4 without mixed negatives
+data:
+  data_dir: data
+  val_day: 11
+  test_start_day: 12
+features:
+  use_user_id: true
+  use_demographics: true
+  use_context: true
+  use_history: true
+  use_user_numeric: true
+  history_len: 20
+  use_ad_id: true
+  use_ad_hierarchy: true
+  use_ad_content: true
+  use_ad_numeric: true
+  max_keywords: 8
+model:
+  embed_dim: 32
+  hidden:
+  - 256
+  - 128
+  out_dim: 64
+  dropout: 0.1
+  share_ad_id_embedding: true
+  temperature: 0.05
+  learnable_temperature: false
+train:
+  loss: in_batch_softmax
+  logq_correction: true
+  mixed_negatives: 0
+  ad_id_dropout: 0.1
+  ad_id_dropout_mode: id
+  batch_size: 1024
+  batch_by_day: true
+  epochs: 12
+  lr: 0.001
+  weight_decay: 1.0e-06
+  patience: 2
+  seed: 0
+  max_train_events: null
+out_dir: results

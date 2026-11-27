@@ -378,7 +378,13 @@ def table_ablations(runs: dict) -> str:
     )
     rows = [
         "| **v4_full** | – | "
-        + " | ".join(_fmt(base.get(c), 3 if c in ("coverage@50", "pop_lift") else 4) for c in cols)
+        + " | ".join(
+            _fmt(
+                base.get(c, float("nan")),
+                3 if c in ("coverage@50", "pop_lift", "new_item_share@50") else 4,
+            )
+            for c in cols
+        )
         + " | – |"
     ]
     for n in names:
@@ -386,7 +392,13 @@ def table_ablations(runs: dict) -> str:
         d = m["hit@50"] - base["hit@50"]
         rows.append(
             f"| {n} | {runs[n]['config'].get('description', '')} | "
-            + " | ".join(_fmt(m.get(c), 3 if c in ("coverage@50", "pop_lift") else 4) for c in cols)
+            + " | ".join(
+                _fmt(
+                    m.get(c, float("nan")),
+                    3 if c in ("coverage@50", "pop_lift", "new_item_share@50") else 4,
+                )
+                for c in cols
+            )
             + f" | {d:+.4f} |"
         )
     return head + "\n".join(rows) + "\n"

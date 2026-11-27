@@ -116,7 +116,17 @@ items (ADR-0003).
 `v4_full` hit@50 (95% bootstrap CI 0.3579–0.3643). `exp_ctr@10` is the mean *true* click probability of the top-10 under the generator's click model (exposure-free); `pop_lift` > 1 means recommendations are more popular than what users actually clicked.
 
 ### Ablations around the full model
-_no ablation runs found_
+| run | change vs v4_full | hit@10 | hit@50 | hit@100 | coverage@50 | pop_lift | exp_ctr@10 | Δ hit@50 |
+|---|---|---|---|---|---|---|---|---|
+| **v4_full** | – | 0.1790 | 0.3610 | 0.4626 | 0.110 | 1.285 | 0.0903 | – |
+| abl_bpr | v4 features, BPR pairwise loss instead of softmax | 0.0115 | 0.0568 | 0.2143 | 0.028 | 0.013 | 0.0288 | -0.3042 |
+| abl_mixed_day_batches | v4 with ordinary shuffled batches that mix as-of days (the ADR-0005 shortcut) | 0.0123 | 0.0468 | 0.0839 | 0.172 | 0.059 | 0.0347 | -0.3142 |
+| abl_no_id_dropout | v4 without ad-id dropout | 0.1781 | 0.3558 | 0.4552 | 0.128 | 1.284 | 0.0897 | -0.0052 |
+| abl_no_logq | v4 without logQ correction | 0.0796 | 0.2003 | 0.2904 | 0.503 | 0.876 | 0.1026 | -0.1607 |
+| abl_no_mns | v4 without mixed negatives | 0.1773 | 0.3609 | 0.4609 | 0.144 | 1.274 | 0.0903 | -0.0001 |
+| abl_no_shared_ad_emb | v4 with separate ad-id tables for history and ad tower | 0.1797 | 0.3567 | 0.4605 | 0.117 | 1.292 | 0.0891 | -0.0044 |
+| abl_temp_0.1 | v4 with temperature 0.10 (default 0.05) | 0.1787 | 0.3622 | 0.4619 | 0.115 | 1.282 | 0.0898 | +0.0012 |
+| abl_temp_learnable | v4 with learnable temperature | 0.1788 | 0.3610 | 0.4621 | 0.109 | 1.284 | 0.0900 | -0.0000 |
 
 ### Slices (hit@50)
 | slice | n | v0_mf_ids_only | v2_logq | v4_full | v5_cold_sim | popularity | oracle_logged |

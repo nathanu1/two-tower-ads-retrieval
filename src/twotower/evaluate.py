@@ -17,6 +17,7 @@ from twotower.index import parity_report
 from twotower.model.metrics import (
     catalog_coverage,
     metrics_from_ranks,
+    new_item_share,
     popularity_bias,
     rank_by_day,
     slice_metrics,
@@ -131,6 +132,7 @@ def evaluate_run(run_dir: str | Path, with_ann: bool = True, verbose: bool = Tru
         m = metrics_from_ranks(ranks)
         m["coverage@50"] = catalog_coverage(topk, int(fs.active_mask(int(days.max())).sum()))
         m.update(popularity_bias(topk, pos, train_counts))
+        m["new_item_share@50"] = new_item_share(topk, train_counts)
         if gt is not None:
             m["exp_ctr@10"] = expected_ctr_at_k(gt, test, topk, k=10)
         if name == "model":

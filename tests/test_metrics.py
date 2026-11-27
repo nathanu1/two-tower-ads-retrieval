@@ -3,6 +3,7 @@ import numpy as np
 from twotower.model.metrics import (
     catalog_coverage,
     metrics_from_ranks,
+    new_item_share,
     popularity_bias,
     rank_by_day,
     rank_positives,
@@ -66,3 +67,8 @@ def test_slice_metrics_skips_empty():
     ranks = np.array([0, 5, 20, 80])
     out = slice_metrics(ranks, {"a": np.array([1, 1, 0, 0], bool), "empty": np.zeros(4, bool)})
     assert "empty" not in out and out["a"]["n"] == 2 and out["a"]["hit@10"] == 1.0
+
+
+def test_new_item_share():
+    counts = np.array([10.0, 0.0, 3.0, 0.0])
+    assert new_item_share(np.array([[1, 3], [0, 2]]), counts) == 0.5

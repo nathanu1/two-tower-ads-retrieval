@@ -82,6 +82,15 @@ def popularity_bias(
     }
 
 
+def new_item_share(topk: np.ndarray, train_counts: np.ndarray) -> float:
+    """Fraction of recommended slots occupied by items with zero training clicks.
+
+    A model that over-scores items without history looks fine on a validation day with few
+    new items and floods its top-K on a deployment day with many (the "new-ad flood").
+    """
+    return float((train_counts[topk] == 0).mean())
+
+
 def full_corpus_metrics(
     scores_fn,
     n_queries: int,
@@ -97,6 +106,7 @@ def full_corpus_metrics(
     m[f"coverage@{k_list}"] = catalog_coverage(topk, int(active_mask.sum()))
     if train_counts is not None:
         m.update(popularity_bias(topk, pos_idx, train_counts))
+        m[f"new_item_share@{k_list}"] = new_item_share(topk, train_counts)
     return m, ranks
 
 
