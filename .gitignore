@@ -10,8 +10,8 @@ data/*.parquet
 data/*.npy
 data/*.npz
 data/*.json
-results/*/model.pt
-results/*/ad_index.faiss
-results/*/ad_embeddings.npy
+results/*/*.pt
+results/*/*.faiss
+results/*/*.npy
 *.log
 .DS_Store

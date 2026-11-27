@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from twotower.data.features import FeatureSpace
+from twotower.data.features import UNK, FeatureSpace
 from twotower.index import build_index, search
 from twotower.model.towers import TwoTowerModel
 from twotower.train import embed_catalog, load_raw, load_run
@@ -54,6 +54,9 @@ class Retriever:
         return cls(model, fs, ad_emb, as_of_day, store, index_kind)
 
     # ------------------------------------------------------------------ encode
+    def _known(self, user_id: int) -> bool:
+        return 0 <= user_id < self.fs.n_users
+
     def _request_frame(
         self,
         user_id: int,
@@ -63,16 +66,17 @@ class Retriever:
         region: int | None,
         history: list[int] | None,
     ) -> pd.DataFrame:
+        known = self._known(user_id)
         if region is None:
-            region = (
-                int(self.fs.user_meta["region"][user_id]) if 0 <= user_id < self.fs.n_users else 0
-            )
+            region = int(self.fs.user_meta["region"][user_id]) if known else -1
         if history is None:
-            history = self.history_store.get(int(user_id), [])
+            history = self.history_store.get(int(user_id), []) if known else []
         h = self.fs.cfg.history_len
         hist = (list(history) + [-1] * h)[:h]
         row = {
-            "user_id": int(user_id) if 0 <= user_id < self.fs.n_users else -1,
+            "user_id": int(user_id)
+            if known
+            else 0,  # placeholder; overridden below for unknown users
             "day": self.as_of_day,
             "hour": int(hour),
             "dow": int(dow),
@@ -91,15 +95,23 @@ class Retriever:
         device: int,
         region: int | None = None,
         history: list[int] | None = None,
+        age_bucket: int | None = None,
+        gender: int | None = None,
     ) -> np.ndarray:
+        """Embed one request. Unknown users get UNK id/demographics (unless supplied) and a
+        zero click count, instead of silently borrowing another user's profile."""
         df = self._request_frame(user_id, hour, dow, device, region, history)
-        if df.loc[0, "user_id"] < 0:  # unknown user → UNK id, prior click count 0
-            df.loc[0, "user_id"] = 0
-            feats, num = self.fs.encode_user_side(df, self.as_of_day)
-            if "user_id" in feats:
-                feats["user_id"][:] = 0
-        else:
-            feats, num = self.fs.encode_user_side(df, self.as_of_day)
+        feats, num = self.fs.encode_user_side(df, self.as_of_day)
+        if not self._known(user_id):
+            for k in ("user_id", "age_bucket", "gender"):
+                if k in feats:
+                    feats[k][:] = UNK
+            if num.shape[1]:
+                num = self.fs._standardise(np.zeros((1, 1), np.float32), "user")  # log1p(0 clicks)
+        if age_bucket is not None and "age_bucket" in feats:
+            feats["age_bucket"] = self.fs.vocabs["age_bucket"].encode(np.array([age_bucket]))
+        if gender is not None and "gender" in feats:
+            feats["gender"] = self.fs.vocabs["gender"].encode(np.array([gender]))
         emb = self.model.encode_users(
             {k: torch.from_numpy(v) for k, v in feats.items()}, torch.from_numpy(num)
         )
@@ -115,8 +127,12 @@ class Retriever:
         region: int | None = None,
         history: list[int] | None = None,
         k: int = 50,
+        age_bucket: int | None = None,
+        gender: int | None = None,
     ) -> list[dict]:
-        q = self.user_embedding(user_id, hour, dow, device, region, history)[None, :]
+        q = self.user_embedding(user_id, hour, dow, device, region, history, age_bucket, gender)[
+            None, :
+        ]
         scores, pos = search(self.index, q, k)
         return [
             {"ad_id": int(self.ad_ids[p]), "score": float(s)}
