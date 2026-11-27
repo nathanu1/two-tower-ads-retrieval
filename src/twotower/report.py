@@ -173,9 +173,13 @@ def chart_slices(runs: dict, out: Path, mode: str):
     )
     ax.set_xlabel("test hit@50")
     ax.set_title(
-        "Where the gains come from: hit@50 by slice", loc="left", fontsize=11, color=th["ink"]
+        "Where the gains come from: hit@50 by slice",
+        loc="left",
+        fontsize=11,
+        color=th["ink"],
+        pad=28,
     )
-    leg = ax.legend(frameon=False, loc="lower right", fontsize=9)
+    leg = ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=3, fontsize=9)
     for t in leg.get_texts():
         t.set_color(th["ink"])
     _save(fig, out, "slices_hit50", mode)
