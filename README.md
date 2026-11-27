@@ -75,7 +75,7 @@ Decision records: [`docs/adr/`](docs/adr/) (objective, id encoding, ANN index, e
 | Training / evaluation | `src/twotower/train.py`, `evaluate.py` | day-stratified batches, early stopping on validation hit@50; report with baselines, two oracles, `exp_ctr@10`, bootstrap CI, slices, ANN parity |
 | Serving | `src/twotower/index.py`, `retriever.py`, `scripts/serve.py` | FAISS flat / HNSW, `Retriever.retrieve(user, context, k)`, FastAPI wrapper |
 | Experiments | `scripts/run_ablations.py`, `src/twotower/report.py` | the v0→v5 ladder + ablations → [`docs/experiments.md`](docs/experiments.md) and the charts in `assets/` |
-| Tests + CI | `tests/`, `.github/workflows/ci.yml` | 44 tests: leakage guards, loss vs. manual math, metrics vs. argsort, FAISS parity, end-to-end train/eval/retrieve |
+| Tests + CI | `tests/`, `.github/workflows/ci.yml` | 45 tests: leakage guards, loss vs. manual math, metrics vs. argsort, FAISS parity, end-to-end train/eval/retrieve |
 
 ### Features
 
@@ -221,7 +221,7 @@ src/twotower/
   model/            towers.py · losses.py · metrics.py
   train.py · evaluate.py · index.py · retriever.py · baselines.py · report.py · config.py
 scripts/            generate_data.py · train.py · evaluate.py · run_ablations.py · serve.py
-tests/              44 tests, ~40 s on CPU
+tests/              45 tests, ~40 s on CPU
 assets/             charts (light + dark)
 results/<run>/      config.yaml · train.json · eval.json (checkpoints are git-ignored)
 ```
